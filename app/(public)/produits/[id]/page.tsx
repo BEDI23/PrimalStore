@@ -12,8 +12,8 @@ import Breadcrumbs from "@/components/client/Breadcrumbs";
 import ProductGallery from "@/components/client/ProductGallery";
 import { TrackingBlock, ViewContentTracker } from "@/components/client/MetaTrackers";
 import { getProduitPublic } from "@/lib/api/public-data";
-import { hasRealImage } from "@/lib/images";
 import { galleryOf } from "@/lib/media";
+import { buildProduitMetadata } from "@/lib/produit-metadata";
 import { formatPrix } from "@/lib/utils";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 import { BOUTIQUE_NOM } from "@/lib/constants";
@@ -36,13 +36,7 @@ export async function generateMetadata({
     ? await getProduitPublic(Number(id))
     : null;
   if (!produit) return {};
-  return {
-    title: `${produit.nom} — ${BOUTIQUE_NOM}`,
-    description: produit.descriptionCourte,
-    openGraph: hasRealImage(produit.imageUrl)
-      ? { images: [produit.imageUrl] }
-      : undefined,
-  };
+  return buildProduitMetadata(produit, BOUTIQUE_NOM);
 }
 
 export default async function ProduitDetailPage({
