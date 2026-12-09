@@ -5,6 +5,7 @@ import type {
   UpdateProduitInput,
   ProduitFilters,
   ApiListResponse,
+  Reseau,
 } from "@/lib/api/types";
 
 export const produitsService = {
@@ -34,4 +35,10 @@ export const produitsService = {
 
   remove: (id: number) =>
     http.delete(`/admin/produits/${id}`).then(() => undefined),
+
+  /** Relance la publication d'un réseau en échec (202, corps ignoré). */
+  relancerPublication: (id: number, reseau: Reseau) =>
+    http
+      .post(`/admin/produits/${id}/publications-sociales/${reseau}/relancer`)
+      .then(() => undefined),
 };

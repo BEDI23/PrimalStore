@@ -7,6 +7,7 @@ import { useProduitsAdmin, useUpdateProduit } from "@/lib/api/hooks";
 import type { Produit } from "@/lib/api/types";
 import { formatPrix } from "@/lib/utils";
 import { TableSkeleton } from "@/components/ui/Skeleton";
+import PublicationsSocialesCell from "@/components/admin/PublicationsSocialesCell";
 
 export default function ProduitsTable() {
   const { data, isLoading, isError } = useProduitsAdmin();
@@ -27,7 +28,7 @@ export default function ProduitsTable() {
   }
 
   if (isLoading) {
-    return <TableSkeleton rows={5} cols={7} />;
+    return <TableSkeleton rows={5} cols={8} />;
   }
 
   if (isError) {
@@ -55,6 +56,7 @@ export default function ProduitsTable() {
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-graphite">Prix</th>
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-graphite">Badge</th>
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-graphite">Statut</th>
+              <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-graphite">Réseaux</th>
               <th className="px-4 py-3 text-xs font-semibold uppercase tracking-wide text-graphite">Actions</th>
             </tr>
           </thead>
@@ -89,6 +91,12 @@ export default function ProduitsTable() {
                   >
                     {p.actif ? "Actif" : "Inactif"}
                   </span>
+                </td>
+                <td className="px-4 py-3">
+                  <PublicationsSocialesCell
+                    produitId={p.id}
+                    publications={p.publicationsSociales}
+                  />
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex gap-2">
