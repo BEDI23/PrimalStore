@@ -31,7 +31,9 @@ export default function ProduitsTable() {
     return <TableSkeleton rows={5} cols={8} />;
   }
 
-  if (isError) {
+  // Erreur affichée seulement sans données : un rafraîchissement en arrière-plan raté (réseau
+  // mobile instable, sondage toutes les 5 s) ne doit pas faire disparaître la liste.
+  if (isError && !data) {
     return (
       <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
         Erreur lors du chargement des produits. Veuillez réessayer.
