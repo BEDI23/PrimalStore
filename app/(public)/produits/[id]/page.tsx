@@ -10,10 +10,12 @@ import {
 } from "lucide-react";
 import Breadcrumbs from "@/components/client/Breadcrumbs";
 import ProductGallery from "@/components/client/ProductGallery";
+import ShareButton from "@/components/client/ShareButton";
 import { TrackingBlock, ViewContentTracker } from "@/components/client/MetaTrackers";
 import { getProduitPublic } from "@/lib/api/public-data";
 import { galleryOf } from "@/lib/media";
 import { buildProduitMetadata } from "@/lib/produit-metadata";
+import { buildShareText, produitShareUrl } from "@/lib/share";
 import { formatPrix } from "@/lib/utils";
 import { getWhatsAppUrl } from "@/lib/whatsapp";
 import { BOUTIQUE_NOM } from "@/lib/constants";
@@ -182,6 +184,16 @@ export default async function ProduitDetailPage({
                 <MessageCircle className="h-4 w-4 text-primary-dark" aria-hidden="true" />
                 Une question ? Écrivez-nous sur WhatsApp
               </a>
+            </div>
+
+            {/* Partage : hors du bloc desktop, pour rester accessible sur mobile
+                (feuille de partage native) où le CTA de commande est dans la barre fixe. */}
+            <div className={`mt-5 md:mt-3 ${revealClass}`} style={reveal(3)}>
+              <ShareButton
+                url={produitShareUrl(p.id)}
+                title={p.nom}
+                text={buildShareText(p.nom, prixFinal)}
+              />
             </div>
 
             {/* Infos de commande */}
