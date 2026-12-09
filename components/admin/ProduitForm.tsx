@@ -24,6 +24,7 @@ import { getApiErrorMessage } from "@/lib/api/http";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -114,12 +115,12 @@ export default function ProduitForm({ produitId }: ProduitFormProps) {
   // côté API (`sousCategorie.categorie.isAdult`). Sous-catégorie d'une catégorie 18+ = produit 18+.
   const categorieSelectionnee = categories.find((c) => c.id === selectedCategorieId);
   const categorieAdulte = categorieSelectionnee?.isAdult === true;
-  // À l'édition, tant que le produit et sa catégorie parente ne sont pas chargés on ne peut
-  // pas statuer : la case reste masquée (et donc `false` dans le payload).
+  // Tant que la catégorie n'est pas connue on ne peut pas statuer (à la création, la case
+  // apparaîtrait puis disparaîtrait pour une catégorie 18+) : elle reste masquée. À l'édition,
+  // il faut en plus le produit chargé et jamais publié.
   const dejaPublie = (produit?.publicationsSociales?.length ?? 0) > 0;
-  const publicationPossible = isEdit
-    ? !!produit && !dejaPublie && categorieSelectionnee !== undefined
-    : true;
+  const publicationPossible =
+    categorieSelectionnee !== undefined && (!isEdit || (!!produit && !dejaPublie));
   const afficherPublierReseaux = watchedActif && !categorieAdulte && publicationPossible;
 
   // ── Pre-fill (edit mode) ───────────────────────────────────────────────────
@@ -166,8 +167,11 @@ export default function ProduitForm({ produitId }: ProduitFormProps) {
         medias: values.medias,
         sousCategorieId: values.sousCategorieId,
         actif: values.actif,
-        // Envoyé à la création comme à l'édition ; forcé à false si la case est masquée.
-        publierReseaux: afficherPublierReseaux && values.publierReseaux,
+        // Clé envoyée seulement quand elle vaut true (création comme édition) : une API
+        // qui ne la connaît pas encore ne rejette alors pas les enregistrements ordinaires.
+        ...(afficherPublierReseaux && values.publierReseaux
+          ? { publierReseaux: true }
+          : {}),
       };
 
       if (isEdit) {
@@ -419,6 +423,11 @@ export default function ProduitForm({ produitId }: ProduitFormProps) {
         />
 
         {/* Publication réseaux : visible seulement si le produit peut être publié */}
+        {isEdit && dejaPublie ? (
+          <p className="text-sm text-graphite">
+            Déjà envoyé sur les réseaux — voir la colonne Réseaux de la liste.
+          </p>
+        ) : null}
         {afficherPublierReseaux ? (
           <FormField
             control={form.control}
@@ -436,6 +445,10 @@ export default function ProduitForm({ produitId }: ProduitFormProps) {
                     />
                   </FormControl>
                 </div>
+                <FormDescription>
+                  Publié une seule fois, à l&apos;enregistrement : modifier le produit
+                  ensuite ne met pas à jour les posts.
+                </FormDescription>
                 <FormMessage />
               </FormItem>
             )}

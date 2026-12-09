@@ -135,6 +135,10 @@ async function choisirCategorie(
   await user.selectOptions(nativeSelects()[0], categorieId);
 }
 
+/** Payload envoyé au service (1er appel) : sert à vérifier l'absence de clé. */
+const payloadCree = () => mockProduitCreate.mock.calls[0][0] as Record<string, unknown>;
+const payloadMisAJour = () => mockProduitUpdate.mock.calls[0][1] as Record<string, unknown>;
+
 /** Remplit un formulaire de création valide (hors case de publication). */
 async function remplirCreation(
   user: ReturnType<typeof userEvent.setup>,
@@ -263,7 +267,7 @@ describe("ProduitForm (création) : publication réseaux", () => {
     );
   });
 
-  it("envoie publierReseaux: false une fois la case décochée", async () => {
+  it("n'envoie pas la clé publierReseaux une fois la case décochée", async () => {
     const user = userEvent.setup();
     renderWithClient(<ProduitForm />);
     await remplirCreation(user);
@@ -272,14 +276,33 @@ describe("ProduitForm (création) : publication réseaux", () => {
     expect(switchPublier()).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: /Créer le produit/ }));
 
-    await waitFor(() =>
-      expect(mockProduitCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ publierReseaux: false })
-      )
+    await waitFor(() => expect(mockProduitCreate).toHaveBeenCalledTimes(1));
+    expect(payloadCree()).toMatchObject({ nom: "Huile neuve" });
+    expect(payloadCree()).not.toHaveProperty("publierReseaux");
+  });
+
+  it("n'affiche pas la case tant qu'aucune catégorie n'est choisie", async () => {
+    const user = userEvent.setup();
+    renderWithClient(<ProduitForm />);
+    await screen.findByRole("option", { name: "Bien-être", hidden: true });
+
+    expect(switchPublier()).not.toBeInTheDocument();
+
+    await choisirCategorie(user, "Bien-être", "1");
+    expect(switchPublier()).toBeInTheDocument();
+  });
+
+  it("explique que la publication n'a lieu qu'une fois, sans mise à jour des posts", async () => {
+    const user = userEvent.setup();
+    renderWithClient(<ProduitForm />);
+    await choisirCategorie(user, "Bien-être", "1");
+
+    expect(switchPublier()).toHaveAccessibleDescription(
+      /une seule fois.*ne met pas à jour les posts/i
     );
   });
 
-  it("masque la case et envoie publierReseaux: false pour une catégorie 18+", async () => {
+  it("masque la case et n'envoie pas publierReseaux pour une catégorie 18+", async () => {
     mockCategoriesAdminList.mockResolvedValue([
       { id: 1, nom: "Bien-être", slug: "bien-etre", isAdult: false },
       { id: 2, nom: "Adulte", slug: "adulte", isAdult: true },
@@ -291,11 +314,8 @@ describe("ProduitForm (création) : publication réseaux", () => {
     expect(switchPublier()).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /Créer le produit/ }));
 
-    await waitFor(() =>
-      expect(mockProduitCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ publierReseaux: false })
-      )
-    );
+    await waitFor(() => expect(mockProduitCreate).toHaveBeenCalledTimes(1));
+    expect(payloadCree()).not.toHaveProperty("publierReseaux");
   });
 
   it("masque la case quand « Actif » est décoché, et la réaffiche quand on le recoche", async () => {
@@ -311,7 +331,7 @@ describe("ProduitForm (création) : publication réseaux", () => {
     expect(switchPublier()).toBeInTheDocument();
   });
 
-  it("envoie publierReseaux: false quand le produit est créé inactif", async () => {
+  it("n'envoie pas publierReseaux quand le produit est créé inactif", async () => {
     const user = userEvent.setup();
     renderWithClient(<ProduitForm />);
     await remplirCreation(user);
@@ -319,16 +339,14 @@ describe("ProduitForm (création) : publication réseaux", () => {
     await user.click(switchActif());
     await user.click(screen.getByRole("button", { name: /Créer le produit/ }));
 
-    await waitFor(() =>
-      expect(mockProduitCreate).toHaveBeenCalledWith(
-        expect.objectContaining({ actif: false, publierReseaux: false })
-      )
-    );
+    await waitFor(() => expect(mockProduitCreate).toHaveBeenCalledTimes(1));
+    expect(payloadCree()).toMatchObject({ actif: false });
+    expect(payloadCree()).not.toHaveProperty("publierReseaux");
   });
 });
 
 describe("ProduitForm (édition) : publication réseaux", () => {
-  it("produit sans publication : case visible et décochée, payload false par défaut", async () => {
+  it("produit sans publication : case visible et décochée, clé publierReseaux absente du payload", async () => {
     mockProduitUpdate.mockResolvedValue(PRODUIT_EXISTANT);
     const user = userEvent.setup();
     renderWithClient(<ProduitForm produitId={42} />);
@@ -338,12 +356,9 @@ describe("ProduitForm (édition) : publication réseaux", () => {
     expect(switchPublier()).not.toBeChecked();
 
     await user.click(screen.getByRole("button", { name: /Mettre à jour/ }));
-    await waitFor(() =>
-      expect(mockProduitUpdate).toHaveBeenCalledWith(
-        42,
-        expect.objectContaining({ publierReseaux: false })
-      )
-    );
+    await waitFor(() => expect(mockProduitUpdate).toHaveBeenCalledTimes(1));
+    expect(payloadMisAJour()).toMatchObject({ nom: "Huile de massage" });
+    expect(payloadMisAJour()).not.toHaveProperty("publierReseaux");
   });
 
   it("produit sans publication : cocher la case envoie publierReseaux: true", async () => {
@@ -363,7 +378,7 @@ describe("ProduitForm (édition) : publication réseaux", () => {
     );
   });
 
-  it("produit déjà publié : case absente, payload publierReseaux: false", async () => {
+  it("produit déjà publié : case absente, rappel dans le formulaire, clé publierReseaux absente", async () => {
     mockProduitById.mockResolvedValue({
       ...PRODUIT_EXISTANT,
       publicationsSociales: [PUBLICATION_FACEBOOK],
@@ -374,14 +389,20 @@ describe("ProduitForm (édition) : publication réseaux", () => {
     await attendreEdition();
 
     expect(switchPublier()).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/Déjà envoyé sur les réseaux.*colonne Réseaux/)
+    ).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /Mettre à jour/ }));
-    await waitFor(() =>
-      expect(mockProduitUpdate).toHaveBeenCalledWith(
-        42,
-        expect.objectContaining({ publierReseaux: false })
-      )
-    );
+    await waitFor(() => expect(mockProduitUpdate).toHaveBeenCalledTimes(1));
+    expect(payloadMisAJour()).not.toHaveProperty("publierReseaux");
+  });
+
+  it("produit jamais publié : pas de rappel « Déjà envoyé »", async () => {
+    renderWithClient(<ProduitForm produitId={42} />);
+    await attendreEdition();
+
+    expect(screen.queryByText(/Déjà envoyé sur les réseaux/)).not.toBeInTheDocument();
   });
 
   it("produit d'une catégorie 18+ : case absente", async () => {
