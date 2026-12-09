@@ -117,6 +117,18 @@ export interface PromotionPublique {
   dateFin: string;
 }
 
+export type Reseau = "facebook" | "instagram";
+export type StatutPublication = "en_cours" | "publie" | "echec";
+
+/** État de la publication d'un produit sur un réseau social (réponses admin uniquement). */
+export interface PublicationSociale {
+  reseau: Reseau;
+  statut: StatutPublication;
+  postUrl: string | null;
+  erreur: string | null;
+  updatedAt: string;
+}
+
 export interface Produit {
   id: number;
   nom: string;
@@ -140,6 +152,8 @@ export interface Produit {
   medias?: ProduitMedia[];
   /** Chemin catégorie > sous-catégorie (détails, et listes via jointure). */
   sousCategorie?: SousCategorie & { categorie?: Categorie };
+  /** Publications Facebook/Instagram. Réponses admin seulement : absent côté public. */
+  publicationsSociales?: PublicationSociale[];
 }
 
 export type MediaType = "image" | "video";
@@ -281,6 +295,12 @@ export interface CreateProduitInput {
   medias?: ProduitMediaInput[];
   sousCategorieId: number;
   actif: boolean;
+  /**
+   * Demande de publication sur Facebook et Instagram. Jamais stocké sur le produit :
+   * l'API ne publie que si la valeur vaut exactement `true` (et ignore les produits
+   * inactifs, 18+ ou déjà publiés).
+   */
+  publierReseaux?: boolean;
 }
 
 export type UpdateProduitInput = Partial<CreateProduitInput>;

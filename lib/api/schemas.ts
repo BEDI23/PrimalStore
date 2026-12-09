@@ -192,6 +192,7 @@ export const produitSchema = v.object({
   medias: mediasSchema,
   sousCategorieId: entierMin(1, "La sous-catégorie est obligatoire."),
   actif: v.boolean(),
+  publierReseaux: v.boolean(),
 });
 export type ProduitFormValues = v.InferInput<typeof produitSchema>;
 

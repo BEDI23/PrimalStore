@@ -90,6 +90,8 @@ export default function ProduitForm({ produitId }: ProduitFormProps) {
       medias: [],
       sousCategorieId: 0,
       actif: true,
+      // Cochée par défaut à la création ; à l'édition, `reset` la repasse à false.
+      publierReseaux: true,
     },
   });
 
@@ -103,6 +105,22 @@ export default function ProduitForm({ produitId }: ProduitFormProps) {
   } = form;
 
   const watchedMedias = watch("medias");
+  const watchedActif = watch("actif");
+
+  // ── Publication Facebook / Instagram ───────────────────────────────────────
+
+  // La sous-catégorie est toujours choisie parmi celles de la catégorie sélectionnée :
+  // c'est donc le drapeau `isAdult` de cette catégorie (parente) qui s'applique, comme
+  // côté API (`sousCategorie.categorie.isAdult`). Sous-catégorie d'une catégorie 18+ = produit 18+.
+  const categorieSelectionnee = categories.find((c) => c.id === selectedCategorieId);
+  const categorieAdulte = categorieSelectionnee?.isAdult === true;
+  // À l'édition, tant que le produit et sa catégorie parente ne sont pas chargés on ne peut
+  // pas statuer : la case reste masquée (et donc `false` dans le payload).
+  const dejaPublie = (produit?.publicationsSociales?.length ?? 0) > 0;
+  const publicationPossible = isEdit
+    ? !!produit && !dejaPublie && categorieSelectionnee !== undefined
+    : true;
+  const afficherPublierReseaux = watchedActif && !categorieAdulte && publicationPossible;
 
   // ── Pre-fill (edit mode) ───────────────────────────────────────────────────
 
@@ -120,6 +138,8 @@ export default function ProduitForm({ produitId }: ProduitFormProps) {
       medias: toMediaInputs(galleryOf(produit)),
       sousCategorieId: produit.sousCategorieId,
       actif: produit.actif,
+      // Jamais coché d'office à l'édition : republier doit être un choix explicite.
+      publierReseaux: false,
     });
   }, [produit, reset]);
 
@@ -146,6 +166,8 @@ export default function ProduitForm({ produitId }: ProduitFormProps) {
         medias: values.medias,
         sousCategorieId: values.sousCategorieId,
         actif: values.actif,
+        // Envoyé à la création comme à l'édition ; forcé à false si la case est masquée.
+        publierReseaux: afficherPublierReseaux && values.publierReseaux,
       };
 
       if (isEdit) {
@@ -395,6 +417,30 @@ export default function ProduitForm({ produitId }: ProduitFormProps) {
             </FormItem>
           )}
         />
+
+        {/* Publication réseaux : visible seulement si le produit peut être publié */}
+        {afficherPublierReseaux ? (
+          <FormField
+            control={form.control}
+            name="publierReseaux"
+            render={({ field }) => (
+              <FormItem>
+                <div className="flex items-center gap-3">
+                  <FormLabel className="text-sm font-medium">
+                    Publier sur Facebook et Instagram
+                  </FormLabel>
+                  <FormControl>
+                    <Switch
+                      checked={field.value}
+                      onCheckedChange={field.onChange}
+                    />
+                  </FormControl>
+                </div>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ) : null}
 
         {errors.root?.message ? (
           <Alert variant="destructive">
