@@ -105,20 +105,71 @@ describe("useRelancerPublication", () => {
     expect(toastError).not.toHaveBeenCalled();
   });
 
-  it("en cas d'erreur API : toast avec le message de l'API", async () => {
-    relancerPublication.mockRejectedValue(
-      new AxiosError("Request failed", "ERR_BAD_REQUEST", undefined, undefined, {
-        status: 400,
-        data: { error: { code: "BAD_REQUEST", message: "Cette publication n'est pas en échec." } },
-      } as AxiosResponse)
-    );
+  // L'API répond 404 (ligne absente) ou 409 (ligne qui n'est plus en échec), avec le CODE
+  // comme message (`new ConflictException('CONFLICT')`) ; jamais d'erreur « Meta non configuré ».
+  const erreurApi = (status: number, code: string) =>
+    new AxiosError("Request failed", "ERR_BAD_REQUEST", undefined, undefined, {
+      status,
+      data: { error: { code, message: code } },
+    } as AxiosResponse);
+
+  it("409 (déjà relancée ou publiée) : message dédié en toast", async () => {
+    relancerPublication.mockRejectedValue(erreurApi(409, "CONFLICT"));
     const { wrapper } = setup();
     const { result } = renderHook(() => useRelancerPublication(), { wrapper });
 
     act(() => result.current.mutate({ id: 7, reseau: "facebook" }));
 
     await waitFor(() =>
-      expect(toastError).toHaveBeenCalledWith("Cette publication n'est pas en échec.")
+      expect(toastError).toHaveBeenCalledWith(
+        "Cette publication a déjà été relancée ou publiée."
+      )
     );
+  });
+
+  it("404 : message générique « introuvable » de l'API en toast", async () => {
+    relancerPublication.mockRejectedValue(erreurApi(404, "NOT_FOUND"));
+    const { wrapper } = setup();
+    const { result } = renderHook(() => useRelancerPublication(), { wrapper });
+
+    act(() => result.current.mutate({ id: 7, reseau: "facebook" }));
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(
+        "Élément introuvable. Il a peut-être été supprimé."
+      )
+    );
+  });
+
+  it("invalide aussi les produits après une erreur (une ligne périmée est rafraîchie)", async () => {
+    relancerPublication.mockRejectedValue(erreurApi(409, "CONFLICT"));
+    const { client, wrapper } = setup();
+    const invalidate = vi.spyOn(client, "invalidateQueries");
+    const { result } = renderHook(() => useRelancerPublication(), { wrapper });
+
+    act(() => result.current.mutate({ id: 7, reseau: "facebook" }));
+
+    await waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: keys.produits.all })
+    );
+  });
+
+  it("reste en attente jusqu'à la fin du rafraîchissement, même après une erreur", async () => {
+    relancerPublication.mockRejectedValue(erreurApi(409, "CONFLICT"));
+    const { client, wrapper } = setup();
+    let finRefetch: () => void = () => {};
+    vi.spyOn(client, "invalidateQueries").mockReturnValue(
+      new Promise<void>((resolve) => {
+        finRefetch = resolve;
+      })
+    );
+    const { result } = renderHook(() => useRelancerPublication(), { wrapper });
+
+    act(() => result.current.mutate({ id: 7, reseau: "facebook" }));
+    await waitFor(() => expect(toastError).toHaveBeenCalled());
+    expect(result.current.isPending).toBe(true);
+
+    await act(async () => finRefetch());
+    await waitFor(() => expect(result.current.isPending).toBe(false));
   });
 });

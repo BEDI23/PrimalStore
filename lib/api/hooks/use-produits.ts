@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { produitsService } from "@/lib/api/services";
 import { keys } from "@/lib/api/keys";
-import { getApiErrorMessage } from "@/lib/api/http";
+import { getApiError, getApiErrorMessage } from "@/lib/api/http";
 import type {
   Produit,
   CreateProduitInput,
@@ -88,17 +88,28 @@ export function useDeleteProduit() {
   });
 }
 
-/** Relance la publication d'un réseau en échec ; erreur API (déjà relancée, Meta non configuré…) en toast. */
+const MESSAGE_DEJA_RELANCEE = "Cette publication a déjà été relancée ou publiée.";
+
+/**
+ * Relance la publication d'un réseau en échec. Meta non configuré ne produit pas d'erreur
+ * ici : l'API répond 202 et la ligne repasse en `echec` avec son message. Erreurs possibles :
+ * 409 (la ligne n'est plus en échec : déjà relancée ou publiée) et 404, signalées en toast.
+ */
 export function useRelancerPublication() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, reseau }: { id: number; reseau: Reseau }) =>
       produitsService.relancerPublication(id, reseau),
-    // Promesse retournée : la mutation reste « pending » jusqu'au rafraîchissement
-    // de la liste, ce qui garde le bouton « Réessayer » désactivé (pas de double relance).
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.produits.all }),
     onError: (error) => {
-      toast.error(getApiErrorMessage(error));
+      toast.error(
+        getApiError(error).status === 409
+          ? MESSAGE_DEJA_RELANCEE
+          : getApiErrorMessage(error)
+      );
     },
+    // Succès ou erreur : la liste est rafraîchie (après un 409, la ligne affichée est périmée).
+    // Promesse retournée : la mutation reste « pending » jusqu'au rafraîchissement, ce qui
+    // garde le bouton « Réessayer » désactivé (pas de double relance).
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.produits.all }),
   });
 }
