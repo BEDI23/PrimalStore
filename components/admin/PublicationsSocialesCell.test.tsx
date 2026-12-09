@@ -39,7 +39,10 @@ describe("PublicationsSocialesCell", () => {
         ]}
       />
     );
-    const link = row("Facebook").getByRole("link", { name: "Publié" });
+    const link = row("Facebook").getByRole("link", {
+      name: /Publié sur Facebook.*nouvel onglet/,
+    });
+    expect(link).toHaveTextContent("Publié");
     expect(link).toHaveAttribute("href", "https://facebook.com/post/1");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", expect.stringContaining("noopener"));
@@ -64,10 +67,60 @@ describe("PublicationsSocialesCell", () => {
       />
     );
     expect(row("Facebook").getByText("En cours")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Réessayer" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Réessayer/ })).not.toBeInTheDocument();
   });
 
-  it("échec : « Échec » avec l'erreur en title, et « Réessayer » relance le bon réseau", () => {
+  it("échec : le message d'erreur est affiché en texte sous le statut, titre complet en title", () => {
+    const erreur = "Instagram : (#190) Error validating access token";
+    render(
+      <PublicationsSocialesCell
+        produitId={7}
+        publications={[pub({ reseau: "instagram", statut: "echec", erreur })]}
+      />
+    );
+    const instagram = row("Instagram");
+    const message = instagram.getByText(erreur);
+    expect(message).toBeVisible();
+    expect(message).toHaveAttribute("title", erreur);
+    expect(message).toHaveClass("break-words", "line-clamp-3");
+    // Sous le statut : le statut précède le message dans la ligne.
+    expect(
+      instagram.getByText("Échec").compareDocumentPosition(message) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it("échec : « Réessayer » porte le réseau dans son nom et décrit l'erreur (aria-describedby)", () => {
+    render(
+      <PublicationsSocialesCell
+        produitId={7}
+        publications={[
+          pub({ reseau: "facebook", statut: "echec", erreur: "Meta injoignable" }),
+          pub({ reseau: "instagram", statut: "echec", erreur: "Token expiré" }),
+        ]}
+      />
+    );
+    const instagram = screen.getByRole("button", { name: /Réessayer la publication Instagram/ });
+    const facebook = screen.getByRole("button", { name: /Réessayer la publication Facebook/ });
+    expect(instagram).toHaveAccessibleDescription("Token expiré");
+    expect(facebook).toHaveAccessibleDescription("Meta injoignable");
+    // Cible tactile d'au moins 36 px de haut.
+    expect(instagram).toHaveClass("min-h-9");
+  });
+
+  it("échec sans message : pas de texte d'erreur ni de description", () => {
+    render(
+      <PublicationsSocialesCell
+        produitId={7}
+        publications={[pub({ reseau: "instagram", statut: "echec", erreur: null })]}
+      />
+    );
+    const bouton = screen.getByRole("button", { name: /Réessayer la publication Instagram/ });
+    expect(bouton).not.toHaveAttribute("aria-describedby");
+    expect(row("Instagram").getByText("Échec")).toBeInTheDocument();
+  });
+
+  it("échec : « Réessayer » relance le bon réseau", () => {
     render(
       <PublicationsSocialesCell
         produitId={7}
@@ -78,9 +131,9 @@ describe("PublicationsSocialesCell", () => {
       />
     );
     const instagram = row("Instagram");
-    expect(instagram.getByText("Échec")).toHaveAttribute("title", "Token expiré");
+    expect(instagram.getByText("Échec")).toBeInTheDocument();
 
-    fireEvent.click(instagram.getByRole("button", { name: "Réessayer" }));
+    fireEvent.click(instagram.getByRole("button", { name: /Réessayer la publication Instagram/ }));
 
     expect(mutate).toHaveBeenCalledTimes(1);
     expect(mutate).toHaveBeenCalledWith({ id: 7, reseau: "instagram" });
@@ -96,7 +149,7 @@ describe("PublicationsSocialesCell", () => {
         publications={[pub({ reseau: "instagram", statut: "echec", erreur: "boom" })]}
       />
     );
-    const button = screen.getByRole("button", { name: "Réessayer" });
+    const button = screen.getByRole("button", { name: /Réessayer/ });
     expect(button).toBeDisabled();
     fireEvent.click(button);
     expect(mutate).not.toHaveBeenCalled();
