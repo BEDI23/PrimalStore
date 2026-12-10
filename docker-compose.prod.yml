@@ -4,14 +4,17 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      # Next.js fige les NEXT_PUBLIC_* dans le code navigateur au build : elles
+      # doivent arriver en arguments de build (ARG du Dockerfile). Dokploy
+      # (Compose) les fournit via son onglet Environment.
+      args:
+        - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL:-}
+        - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL:-}
+        - NEXT_PUBLIC_WHATSAPP_NUMBER=${NEXT_PUBLIC_WHATSAPP_NUMBER:-}
+        - NEXT_PUBLIC_CONTACT_EMAIL=${NEXT_PUBLIC_CONTACT_EMAIL:-}
+        - NEXT_PUBLIC_META_PIXEL_ID=${NEXT_PUBLIC_META_PIXEL_ID:-}
     container_name: primal-web
     restart: unless-stopped
-    # environment:
-      # - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
-      # - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
-      # - NEXT_PUBLIC_WHATSAPP_NUMBER=${NEXT_PUBLIC_WHATSAPP_NUMBER}
-      # - NEXT_PUBLIC_CONTACT_EMAIL=${NEXT_PUBLIC_CONTACT_EMAIL}
-      # - NEXT_PUBLIC_META_PIXEL_ID=${NEXT_PUBLIC_META_PIXEL_ID}
     ports:
       - "${PORT:-3002}:3000"
    

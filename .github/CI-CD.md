@@ -46,11 +46,11 @@ git push origin v1.2.3
 ```
 
 ### Variables `NEXT_PUBLIC_*` : à mettre en *build args*
-Next.js les **fige dans le code navigateur au moment du build**. Dans
-**Dokploy → application front → Environment**, elles doivent donc être
-déclarées comme **variables de build** (*Build Args*) : une variable
-d'exécution seule est ignorée pour le code client. Le `Dockerfile` les déclare
-en `ARG` :
+Next.js les **fige dans le code navigateur au moment du build** : une variable
+d'exécution seule est ignorée pour le code client. Le front est déployé en
+**Dokploy Compose** : on les renseigne dans **Dokploy → compose front →
+Environment**, et `docker-compose.prod.yml` les transmet au build
+(`build.args`). Le `Dockerfile` les déclare en `ARG` :
 
 - `NEXT_PUBLIC_API_URL`
 - `NEXT_PUBLIC_SITE_URL`
@@ -68,5 +68,6 @@ L'image **n'utilise pas** `output: "standalone"` : le runtime copie les
 (voir `Dockerfile`).
 
 ## `docker-compose.prod.yml`
-Conservé de l'ancien déploiement par SSH. Son usage avec Dokploy est à
-confirmer ; s'il n'est plus utilisé, il peut être supprimé.
+Utilisé par Dokploy (Compose). Une variable `NEXT_PUBLIC_*` ajoutée au
+`Dockerfile` doit aussi être ajoutée dans `build.args`, sinon elle arrive vide
+au build (cas du pixel Meta en v1.1.0 : bandeau cookies absent en production).

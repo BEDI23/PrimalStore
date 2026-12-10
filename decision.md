@@ -27,3 +27,13 @@
 2. Attendre de pouvoir lancer `docker build` puis vérifier `ls -ld .next` et `mkdir -p .next/cache/fetch-cache` dans le conteneur.
 
 **Décision finale.** Option 1 : commit sans test local, sur la branche `feat/partage-reseaux`. Vérification à faire au prochain déploiement (nouveau tag sur `master`).
+
+## 2026-12-10 23:52 — Variables `NEXT_PUBLIC_*` passées au build par le compose
+
+**Contexte.** Après le déploiement de `v1.1.0`, le bandeau cookies n'apparaît pas en production. Le JavaScript servi contient `"META_PIXEL_ID",0,""` : l'ID du pixel est vide au build, donc `isPixelConfigured()` est faux. Cause : le front est déployé en **Dokploy Compose** ; `docker-compose.prod.yml` avait une section `build:` sans `args:`, donc les `ARG NEXT_PUBLIC_*` du `Dockerfile` restaient vides. Les autres variables ont des valeurs par défaut dans le code, ce qui masquait le problème. Le bloc `environment:` (commenté) n'aurait pas suffi : variables d'exécution, ignorées par le code navigateur.
+
+**Options.**
+1. Ajouter `build.args` dans `docker-compose.prod.yml`, valeurs lues dans l'onglet Environment de Dokploy.
+2. Passer le front en « Application » Dokploy et utiliser ses *Build Args*.
+
+**Décision finale.** Option 1 (« c'est en compose, fais la modif »), sur la branche `fix/build-args-compose`. `.github/CI-CD.md` mis à jour. À faire : `NEXT_PUBLIC_META_PIXEL_ID` renseigné dans l'Environment du compose Dokploy, puis nouveau tag (reconstruction).
