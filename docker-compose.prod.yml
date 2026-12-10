@@ -6,6 +6,12 @@ services:
       dockerfile: Dockerfile
     container_name: primal-web
     restart: unless-stopped
+    # environment:
+      # - NEXT_PUBLIC_API_URL=${NEXT_PUBLIC_API_URL}
+      # - NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
+      # - NEXT_PUBLIC_WHATSAPP_NUMBER=${NEXT_PUBLIC_WHATSAPP_NUMBER}
+      # - NEXT_PUBLIC_CONTACT_EMAIL=${NEXT_PUBLIC_CONTACT_EMAIL}
+      # - NEXT_PUBLIC_META_PIXEL_ID=${NEXT_PUBLIC_META_PIXEL_ID}
     ports:
       - "${PORT:-3002}:3000"
    
