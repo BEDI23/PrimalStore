@@ -82,8 +82,11 @@ COPY package.json .
 # Copy the production dependencies from the deps stage and also
 # the built application (.next includes the CSS/JS static assets) and the
 # public folder (logo, images) from the build stage into the image.
+# COPY creates files as root even after `USER node`: .next must belong to node,
+# because `next start` writes its ISR / fetch cache to .next/cache at runtime
+# (otherwise EACCES on mkdir .next/cache/fetch-cache).
 COPY --from=deps /usr/src/app/node_modules ./node_modules
-COPY --from=build /usr/src/app/.next ./.next
+COPY --from=build --chown=node:node /usr/src/app/.next ./.next
 COPY --from=build /usr/src/app/public ./public
 
 # Expose the port that the application listens on.
